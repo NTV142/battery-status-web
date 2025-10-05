@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Webでバッテリー情報を取得</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            text-align: center;
+        }
+        #batteryStatus {
+            font-size: 1.5em;
+            margin-top: 20px;
+            padding: 15px;
+            border: 2px solid #007bff;
+            border-radius: 8px;
+            display: inline-block;
+            white-space: pre-wrap; /* 改行を反映させる */
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🔋 デバイスのバッテリー状態</h1>
+    <div id="batteryStatus">
+        バッテリー情報を取得中です...
+    </div>
+
+    <script>
+        /**
+         * バッテリーオブジェクトを受け取り、表示を更新する関数
+         * @param {BatteryManager} battery - Battery Status APIから取得したバッテリー情報オブジェクト
+         */
+        function updateBatteryStatus(battery) {
+            const statusElement = document.getElementById('batteryStatus');
+
+            // バッテリー残量 (0.0〜1.0) をパーセンテージに変換
+            const levelPercent = (battery.level * 100).toFixed(0);
+
+            // 充電状態を日本語の文字列に変換
+            const isCharging = battery.charging ? 'はい (充電中)' : 'いいえ (放電中)';
+
+            statusElement.textContent = `
+                バッテリー残量: ${levelPercent}%
+                充電中: ${isCharging}
+            `;
+
+            // 【応用アイデア】バッテリー残量が少ない場合のUI変更
+            if (battery.level < 0.2 && !battery.charging) {
+                statusElement.style.borderColor = 'red';
+                statusElement.style.backgroundColor = '#ffeeee';
+            } else {
+                statusElement.style.borderColor = '#007bff';
+                statusElement.style.backgroundColor = 'white';
+            }
+        }
+
+        // Battery Status APIの利用可否をチェック
+        if ('getBattery' in navigator) {
+            // バッテリー情報を取得
+            navigator.getBattery().then(battery => {
+                // 1. 初回表示の更新
+                updateBatteryStatus(battery);
+
+                // 2. 状態変化を監視し、リアルタイムに更新
+                // 充電状態が変わったとき (chargingchange)
+                battery.addEventListener('chargingchange', () => updateBatteryStatus(battery));
+                // 残量が変わったとき (levelchange)
+                battery.addEventListener('levelchange', () => updateBatteryStatus(battery));
+            }).catch(error => {
+                // 取得に失敗した場合（権限拒否など）
+                console.error('バッテリー情報の取得中にエラーが発生しました:', error);
+                document.getElementById('batteryStatus').textContent = 'エラー: バッテリー情報の取得に失敗しました (HTTPS接続が必要です)';
+            });
+        } else {
+            // APIがブラウザでサポートされていない場合
+            document.getElementById('batteryStatus').textContent = 'お使いのブラウザはBattery Status APIに対応していません。';
+        }
+    </script>
+
+</body>
+</html>
