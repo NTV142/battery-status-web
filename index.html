@@ -1,84 +1,130 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Webでバッテリー情報を取得</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            margin: 20px;
-            text-align: center;
-        }
-        #batteryStatus {
-            font-size: 1.5em;
-            margin-top: 20px;
-            padding: 15px;
-            border: 2px solid #007bff;
-            border-radius: 8px;
-            display: inline-block;
-            white-space: pre-wrap; /* 改行を反映させる */
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Battery Status Meter</title>
+<style>
+  body {
+    font-family: sans-serif;
+    background-color: #121212;
+    color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    margin: 0;
+  }
+
+  /* バッテリー外枠 */
+  .battery-wrapper {
+    display: flex;
+    align-items: center;
+    margin: 20px 0;
+  }
+
+  .battery-body {
+    width: 220px;
+    height: 100px;
+    border: 4px solid #ffffff;
+    border-radius: 12px;
+    padding: 4px;
+    position: relative;
+    background-color: #1e1e1e;
+    box-sizing: border-box;
+  }
+
+  /* バッテリーのプラス極（右側の出っ張り） */
+  .battery-tip {
+    width: 10px;
+    height: 40px;
+    background-color: #ffffff;
+    border-radius: 0 6px 6px 0;
+    margin-left: 3px;
+  }
+
+  /* メーター本体（残量バー） */
+  .battery-level {
+    height: 100%;
+    width: 0%;
+    background-color: #4caf50;
+    border-radius: 6px;
+    transition: width 0.5s ease, background-color 0.5s ease;
+  }
+
+  /* パーセント数値（中央重ね表示） */
+  .battery-text {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 28px;
+    font-weight: bold;
+    text-shadow: 1px 1px 4px rgba(0, 0, 0, 0.8);
+  }
+
+  .status-info {
+    font-size: 16px;
+    color: #cccccc;
+    text-align: center;
+    line-height: 1.6;
+  }
+</style>
 </head>
 <body>
 
-    <h1>🔋 デバイスのバッテリー状態</h1>
-    <div id="batteryStatus">
-        バッテリー情報を取得中です...
+  <h2>バッテリー残量メーター</h2>
+
+  <div class="battery-wrapper">
+    <div class="battery-body">
+      <div class="battery-level" id="battery-level"></div>
+      <div class="battery-text" id="battery-text">--%</div>
     </div>
+    <div class="battery-tip"></div>
+  </div>
 
-    <script>
-        /**
-         * バッテリーオブジェクトを受け取り、表示を更新する関数
-         * @param {BatteryManager} battery - Battery Status APIから取得したバッテリー情報オブジェクト
-         */
-        function updateBatteryStatus(battery) {
-            const statusElement = document.getElementById('batteryStatus');
+  <div class="status-info" id="status-info">
+    ステータス取得中...
+  </div>
 
-            // バッテリー残量 (0.0〜1.0) をパーセンテージに変換
-            const levelPercent = (battery.level * 100).toFixed(0);
+<script>
+  function updateBatteryUI(battery) {
+    const levelEl = document.getElementById('battery-level');
+    const textEl = document.getElementById('battery-text');
+    const infoEl = document.getElementById('status-info');
 
-            // 充電状態を日本語の文字列に変換
-            const isCharging = battery.charging ? 'はい (充電中)' : 'いいえ (放電中)';
+    const percent = Math.round(battery.level * 100);
+    levelEl.style.width = percent + '%';
+    textEl.textContent = percent + '%';
 
-            statusElement.textContent = `
-                バッテリー残量: ${levelPercent}%
-                充電中: ${isCharging}
-            `;
+    // 残量に応じた色分け
+    if (battery.charging) {
+      levelEl.style.backgroundColor = '#00bcd4'; // 充電中は水色
+    } else if (percent <= 20) {
+      levelEl.style.backgroundColor = '#f44336'; // 20%以下は赤色
+    } else if (percent <= 50) {
+      levelEl.style.backgroundColor = '#ff9800'; // 50%以下はオレンジ
+    } else {
+      levelEl.style.backgroundColor = '#4caf50'; // 51%以上は緑色
+    }
 
-            // 【応用アイデア】バッテリー残量が少ない場合のUI変更
-            if (battery.level < 0.2 && !battery.charging) {
-                statusElement.style.borderColor = 'red';
-                statusElement.style.backgroundColor = '#ffeeee';
-            } else {
-                statusElement.style.borderColor = '#007bff';
-                statusElement.style.backgroundColor = 'white';
-            }
-        }
+    const chargingState = battery.charging ? '⚡ 充電中' : '🔋 バッテリー駆動';
+    infoEl.innerHTML = `状態: <strong>${chargingState}</strong>`;
+  }
 
-        // Battery Status APIの利用可否をチェック
-        if ('getBattery' in navigator) {
-            // バッテリー情報を取得
-            navigator.getBattery().then(battery => {
-                // 1. 初回表示の更新
-                updateBatteryStatus(battery);
+  if ('getBattery' in navigator) {
+    navigator.getBattery().then(function(battery) {
+      updateBatteryUI(battery);
 
-                // 2. 状態変化を監視し、リアルタイムに更新
-                // 充電状態が変わったとき (chargingchange)
-                battery.addEventListener('chargingchange', () => updateBatteryStatus(battery));
-                // 残量が変わったとき (levelchange)
-                battery.addEventListener('levelchange', () => updateBatteryStatus(battery));
-            }).catch(error => {
-                // 取得に失敗した場合（権限拒否など）
-                console.error('バッテリー情報の取得中にエラーが発生しました:', error);
-                document.getElementById('batteryStatus').textContent = 'エラー: バッテリー情報の取得に失敗しました (HTTPS接続が必要です)';
-            });
-        } else {
-            // APIがブラウザでサポートされていない場合
-            document.getElementById('batteryStatus').textContent = 'お使いのブラウザはBattery Status APIに対応していません。';
-        }
-    </script>
+      battery.addEventListener('levelchange', () => updateBatteryUI(battery));
+      battery.addEventListener('chargingchange', () => updateBatteryUI(battery));
+    });
+  } else {
+    document.getElementById('status-info').textContent =
+      'お使いのブラウザはBattery Status APIに対応していません（Chrome / Edge推奨）';
+  }
+</script>
 
 </body>
 </html>
